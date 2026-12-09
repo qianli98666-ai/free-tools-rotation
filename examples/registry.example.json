@@ -1,0 +1,25 @@
+{
+    "lip-sync": [
+        "cloud-avatar",
+        "free-gpu-lipsync",
+        "subtitle-only"
+    ],
+    "motion-subtitles": [
+        "local-motion-render",
+        "ffmpeg"
+    ],
+    "transcription": [
+        "cloud-asr",
+        "local-whisper"
+    ],
+    "visuals": [
+        "cloud-video-gen",
+        "cloud-image-gen",
+        "local-layout"
+    ],
+    "voiceover": [
+        "cloud-tts-a",
+        "cloud-tts-b",
+        "open-source-tts"
+    ]
+}
