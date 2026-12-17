@@ -1,0 +1,237 @@
+:root {
+  --bg: #0f1420;
+  --surface: #1a2133;
+  --surface-2: #222b42;
+  --text: #eef1f8;
+  --muted: #9aa6bf;
+  --border: #2e3a56;
+  --accent: #4ade80;
+  --amber: #fbbf24;
+  --blue: #60a5fa;
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.55;
+}
+
+#app { max-width: 1080px; margin: 0 auto; padding: 28px 18px 48px; }
+
+.hero { margin-bottom: 30px; }
+.eyebrow { color: var(--accent); font-size: 13px; letter-spacing: .08em; margin: 0 0 6px; }
+.hero h1 { margin: 0 0 10px; font-size: 32px; }
+.principle { color: var(--muted); max-width: 760px; margin: 0 0 16px; }
+
+.stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.stats span {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 999px; padding: 6px 14px; font-size: 14px; color: var(--muted);
+}
+.stats strong { color: var(--text); font-size: 16px; }
+.source { color: var(--muted); font-size: 13px; margin: 0; }
+
+.category { margin-bottom: 30px; }
+.category-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.category-head h2 { margin: 0; font-size: 21px; }
+.category-head p { margin: 0; color: var(--muted); font-size: 14px; }
+
+.cards {
+  display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+}
+
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px;
+}
+.card-head { display: flex; align-items: center; gap: 9px; }
+.priority {
+  background: var(--surface-2); color: var(--blue); font-weight: 700;
+  border-radius: 8px; padding: 2px 8px; font-size: 13px; flex: none;
+}
+.card-head h3 { margin: 0; font-size: 16px; flex: 1; min-width: 0; }
+.badge {
+  flex: none; font-size: 12px; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--border); color: var(--muted);
+}
+.badge--in-use { color: var(--accent); border-color: var(--accent); }
+.badge--local { color: var(--accent); border-color: var(--accent); }
+.badge--pending-login { color: var(--amber); border-color: var(--amber); }
+
+.purpose { color: var(--muted); font-size: 14px; margin: 10px 0 14px; }
+
+.quota-track {
+  height: 10px; border-radius: 999px; overflow: hidden;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.quota-fill { height: 100%; border-radius: 999px; }
+.quota-fill--local { background: var(--accent); }
+.quota-fill--known { background: var(--blue); }
+.quota-fill--exhausted { background: #f87171; }
+.quota-fill--unknown {
+  width: 100%;
+  background: repeating-linear-gradient(
+    45deg, #3a4767 0 8px, #2a3550 8px 16px
+  );
+}
+.quota-label { font-size: 13px; color: var(--muted); margin: 7px 0 0; }
+
+.notes { color: var(--amber); font-size: 13.5px; margin: 12px 0 0; padding-left: 18px; }
+
+.rules {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 20px;
+}
+.rules h2 { margin: 0 0 10px; font-size: 18px; }
+.rules ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14.5px; }
+.rules li { margin: 5px 0; }
+.feedback { color: var(--muted); font-size: 14px; margin: 14px 0 0; }
+.feedback a { color: var(--accent, #6cb2ff); }
+
+@media (max-width: 560px) {
+  .hero h1 { font-size: 25px; }
+  .cards { grid-template-columns: 1fr; }
+}
+
+/* Day 2: 推荐横幅 / 额度编辑 / 用完状态 */
+.recommend {
+  background: #14301f; border: 1px solid var(--accent); color: #bbf7d0;
+  border-radius: 10px; padding: 9px 14px; font-size: 14.5px; margin: 0 0 12px;
+}
+.recommend--none { background: #3a1a1a; border-color: #f87171; color: #fecaca; }
+.card--recommended { border-color: var(--accent); }
+.card--exhausted { opacity: .62; }
+.badge--recommended { color: #052e12; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.badge--exhausted { color: #fecaca; border-color: #f87171; }
+.controls {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 14px;
+  border-top: 1px solid var(--border); padding-top: 12px;
+}
+.controls label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.controls input {
+  width: 92px; background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; font-size: 14px;
+}
+.controls input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+.controls .unit { color: var(--muted); font-size: 13px; padding-bottom: 8px; }
+button {
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 13px; font-size: 13.5px; cursor: pointer;
+}
+button:hover { border-color: var(--blue); }
+button.ghost { background: transparent; color: var(--muted); }
+.controls-note { color: var(--muted); font-size: 12.5px; margin: 9px 0 0; }
+.message { color: var(--accent); font-size: 14px; min-height: 20px; margin: 10px 0 0; }
+.hero .ghost { margin-top: 10px; }
+
+/* Day 3: 导入/导出工具栏 / 示例横幅 */
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.toolbar-note { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+.button-like {
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 13px; font-size: 13.5px; cursor: pointer;
+  display: inline-flex; align-items: center;
+}
+.button-like:hover { border-color: var(--blue); }
+.sample-banner {
+  background: #3a2f10; border: 1px solid var(--amber); color: #fde68a;
+  border-radius: 10px; padding: 10px 14px; font-size: 14.5px; margin: 0 0 14px;
+}
+
+/* Day 4: 视图切换 / 紧凑小组件视图 / 手机端适配 */
+.view-switch {
+  display: inline-flex; border: 1px solid var(--border); border-radius: 9px;
+  overflow: hidden; flex: none;
+}
+.view-switch button { border: 0; border-radius: 0; background: transparent; color: var(--muted); }
+.view-switch button[aria-pressed="true"] {
+  background: var(--accent); color: #052e12; font-weight: 700;
+}
+.quota-label, .recommend, .sample-banner, .principle, .source {
+  overflow-wrap: anywhere;
+}
+.card-head h3 { overflow-wrap: break-word; }
+.controls input { min-width: 0; }
+button, .button-like { white-space: normal; text-align: center; }
+
+/* 紧凑小组件：窄幅、密排、只留扫一眼要看的，编辑功能保留但缩小 */
+body.view-compact #app { max-width: 640px; padding: 16px 14px 28px; }
+body.view-compact .hero { margin-bottom: 18px; }
+body.view-compact .hero h1 { font-size: 22px; margin-bottom: 6px; }
+body.view-compact .eyebrow { font-size: 12px; }
+body.view-compact .principle,
+body.view-compact .source,
+body.view-compact .toolbar-note,
+body.view-compact .controls-note,
+body.view-compact .category-head p,
+body.view-compact .notes,
+body.view-compact .rules { display: none; }
+body.view-compact .stats { gap: 6px; margin-bottom: 8px; }
+body.view-compact .stats span { padding: 3px 10px; font-size: 12.5px; }
+body.view-compact .stats strong { font-size: 14px; }
+body.view-compact .toolbar { margin-top: 10px; gap: 6px; }
+body.view-compact .toolbar button,
+body.view-compact .toolbar .button-like { padding: 6px 10px; font-size: 12.5px; }
+body.view-compact .message { font-size: 13px; min-height: 18px; margin-top: 8px; }
+body.view-compact .category { margin-bottom: 18px; }
+body.view-compact .category-head { margin-bottom: 8px; }
+body.view-compact .category-head h2 { font-size: 17px; }
+body.view-compact .recommend { padding: 7px 10px; font-size: 13.5px; margin-bottom: 8px; }
+body.view-compact .cards {
+  gap: 10px; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+}
+body.view-compact .card { padding: 12px; border-radius: 11px; }
+body.view-compact .card-head { flex-wrap: wrap; row-gap: 6px; }
+body.view-compact .card-head h3 { font-size: 14.5px; flex: 1 1 110px; }
+body.view-compact .badge { font-size: 11px; padding: 2px 7px; }
+body.view-compact .purpose { font-size: 13px; margin: 7px 0 10px; }
+body.view-compact .quota-track { height: 8px; }
+body.view-compact .quota-label { font-size: 12.5px; margin-top: 5px; }
+body.view-compact .controls { margin-top: 10px; padding-top: 9px; gap: 6px; }
+body.view-compact .controls input { width: 72px; padding: 5px 7px; font-size: 13px; }
+body.view-compact .controls button { padding: 6px 10px; font-size: 12.5px; }
+body.view-compact .sample-banner { font-size: 13px; padding: 8px 11px; margin-bottom: 10px; }
+
+/* 手机端：单列、按钮和输入框够手指点、长名称换行不撑破 */
+@media (max-width: 640px) {
+  #app { padding: 18px 12px calc(36px + env(safe-area-inset-bottom)); }
+  .hero { margin-bottom: 22px; }
+  .hero h1 { font-size: 24px; }
+  .principle { font-size: 14.5px; }
+  .stats { gap: 8px; }
+  .stats span { flex: 1 1 calc(50% - 4px); text-align: center; padding: 7px 8px; }
+  .toolbar { gap: 8px; }
+  .toolbar > button, .toolbar .button-like {
+    flex: 1 1 calc(50% - 4px); min-height: 44px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .view-switch { flex: 1 1 100%; }
+  .view-switch button { flex: 1 1 50%; min-height: 44px; }
+  .category { margin-bottom: 24px; }
+  .category-head { gap: 4px 10px; }
+  .category-head h2 { font-size: 19px; }
+  .cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .card { padding: 14px; min-width: 0; }
+  .card-head { flex-wrap: wrap; }
+  .card-head h3 { flex: 1 1 120px; }
+  .badge { white-space: normal; }
+  .controls { gap: 8px; }
+  .controls label { flex: 1 1 34%; min-width: 0; }
+  .controls input { width: 100%; min-height: 44px; font-size: 16px; }
+  .controls .unit { align-self: end; padding-bottom: 12px; }
+  .controls button { flex: 1 1 40%; min-height: 44px; }
+  .rules { padding: 15px 16px; }
+  /* 手机上开紧凑视图也保持大触控区，只收紧排版 */
+  body.view-compact #app { padding: 14px 12px calc(28px + env(safe-area-inset-bottom)); }
+  body.view-compact .cards { grid-template-columns: minmax(0, 1fr); }
+  body.view-compact .toolbar button,
+  body.view-compact .toolbar .button-like { min-height: 44px; font-size: 13px; }
+  body.view-compact .controls input { width: 100%; min-height: 44px; font-size: 16px; }
+  body.view-compact .controls button { min-height: 44px; font-size: 13px; }
+}
