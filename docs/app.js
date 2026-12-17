@@ -904,7 +904,7 @@ function renderApp(data, overrides, message, viewMode) {
   const isDefaultTable = data === DATA;
   return `
     <header class="hero">
-      <p class="eyebrow">Merry Shipmas · Day 4 手机端适配与紧凑视图</p>
+      <p class="eyebrow">Merry Shipmas · 免费额度轮换，额度用完自动推荐下一个</p>
       <h1>免费工具轮换面板</h1>
       ${
         isSample
