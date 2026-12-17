@@ -1077,13 +1077,8 @@ if (typeof document !== "undefined") {
         return;
       }
       if (action === "load-sample") {
-        if (
-          !window.confirm(
-            "载入示例数据？当前显示会切换成明确标注的示例表（数字虚构），你的轮换表和手动修改不会被覆盖，随时可恢复。"
-          )
-        ) {
-          return;
-        }
+        // 不弹确认框：示例不覆盖我的轮换表与手动修改，随时可一键恢复，
+        // 一键直达对首批试用用户更友好（Day 5 公开验证时确认框曾被自动化浏览器吞掉）。
         state = { mode: "sample", data: SAMPLE_DATA, overrides: {} };
         commit("已载入示例数据：所有工具名与额度数字均为示例演示，不是真实额度。");
         return;
