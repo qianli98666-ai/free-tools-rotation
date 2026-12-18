@@ -235,3 +235,9 @@ body.view-compact .sample-banner { font-size: 13px; padding: 8px 11px; margin-bo
   body.view-compact .controls input { width: 100%; min-height: 44px; font-size: 16px; }
   body.view-compact .controls button { min-height: 44px; font-size: 13px; }
 }
+
+/* Day 6 自查修复：报错消息与成功消息颜色区分、键盘焦点可见 */
+.message--error { color: #fca5a5; }
+button:focus-visible, .button-like:focus-visible {
+  outline: 2px solid var(--blue); outline-offset: 2px;
+}

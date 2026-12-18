@@ -4,6 +4,21 @@
 
 **English**: An agent skill for zero-cost content production. For each stage of the pipeline (visuals, voiceover, lip-sync, motion, subtitles, …) it keeps a ranked list of free-quota tools, switches to the next one when a quota runs out, keeps a local/open-source fallback for every stage, and asks before any payment, card binding, or real-name verification.
 
+## 网页版面板 / Web panel
+
+不想装 skill 也能直接用网页版：按画面、配音、口型、动效字幕分类排顺位，
+填已用/总额看额度条，标记用完后自动推荐下一个；可导入/导出自己的轮换表（JSON），
+有示例数据一键载入、紧凑小组件视图，手机上也能用。不用注册，
+数据只存在你自己的浏览器里，不上传。
+
+**在线试用**：https://qianli98666-ai.github.io/free-tools-rotation/
+
+用法 3 步：① 看每个分类顶部绿色横幅的当前推荐；② 用后填「已用 / 总额」保存
+（不知道留空，如实显示未知），耗尽点「标记用完」自动轮换；
+③ 导出 JSON 改成自己的工具表再导入回来。
+
+反馈提建议请提 Issue。额度数字只写实测或自己填写的，未知就标未知，不编造。
+
 ## 安装 / Install
 
 把 `SKILL.md` 放进你的 agent skills 目录即可（支持 SKILL.md 格式的 agent 均可）：

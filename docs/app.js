@@ -1,5 +1,7 @@
 // 免费工具轮换面板 — Day 1 数据结构与渲染 / Day 2 手动更新额度、标记用完、自动推荐下一个
 // Day 3 导入/导出轮换表（JSON）、示例数据一键载入。
+// Day 6 自查修复（无真实用户反馈）：存储被拦截时不空白、总额为 0 直接拒绝、
+// 报错消息红色区分、键盘操作后焦点不丢失。
 // Day 4 手机端适配（styles.css 媒体查询）+ 桌面小组件式紧凑视图（可切换并记住选择，
 // 也可用 ?view=compact / ?view=standard 直接打开对应视图）。
 // 数据来源：~/workspace/free-tools-rotation/REGISTRY.md（2026-12-13 读取）
@@ -370,8 +372,8 @@ function updateQuota(data, overrides, toolId, input, nowIso) {
   if (used !== undefined && used !== null && !isValidQuotaNumber(used)) {
     throw new Error("已用额度必须是大于等于 0 的数字，或留空表示未知");
   }
-  if (total !== undefined && total !== null && !isValidQuotaNumber(total)) {
-    throw new Error("总额度必须是大于等于 0 的数字，或留空表示未知");
+  if (total !== undefined && total !== null && (!isValidQuotaNumber(total) || total <= 0)) {
+    throw new Error("总额度必须是大于 0 的数字，或留空表示未知（总额为 0 请直接标记用完）");
   }
   const next = cloneOverrides(overrides);
   const entry = { ...(next[toolId] || {}) };
@@ -518,9 +520,13 @@ function normalizeQuota(raw, label) {
   if (perBatch !== null && perBatch <= 0) {
     importFail(`${label} 的 perBatch 必须大于 0 或为 null`);
   }
+  const total = optQuotaNumber(raw.total, `${label} 的 total`);
+  if (total !== null && total <= 0) {
+    importFail(`${label} 的 total 必须大于 0 或为 null（未知）`);
+  }
   return {
     kind: raw.kind,
-    total: optQuotaNumber(raw.total, `${label} 的 total`),
+    total,
     used: optQuotaNumber(raw.used, `${label} 的 used`),
     unit: raw.unit === null || raw.unit === undefined ? null : reqString(raw.unit, `${label} 的 unit`),
     perBatch,
@@ -858,7 +864,7 @@ function recommendationText(category, overrides) {
   };
 }
 
-function renderApp(data, overrides, message, viewMode) {
+function renderApp(data, overrides, message, viewMode, messageKind) {
   overrides = overrides || {};
   viewMode = normalizeViewMode(viewMode);
   const toolCount = data.categories.reduce((n, c) => n + c.tools.length, 0);
@@ -940,7 +946,7 @@ function renderApp(data, overrides, message, viewMode) {
         ${hasOverrides ? `<button type="button" class="ghost" data-action="reset-all">清除全部手动修改</button>` : ""}
       </div>
       <p class="toolbar-note">导出包含基础表 + 你的手动修改，导入回来数据一致；导入前会先校验并确认，坏文件不会动当前数据。示例数据全程标注「示例」。</p>
-      <p class="message" role="status" aria-live="polite">${escapeHtml(message || "")}</p>
+      <p class="message${messageKind === "error" ? " message--error" : ""}" role="status" aria-live="polite">${escapeHtml(message || "")}</p>
     </header>
     <main>${sections}</main>
     <footer class="rules">
@@ -970,7 +976,26 @@ function saveOverrides(storage, overrides) {
 }
 
 if (typeof document !== "undefined") {
-  const storage = window.localStorage;
+  // 存储被浏览器拦截（隐私模式/禁用 cookie 等）时退回内存存储，页面照常能用，
+  // 只在保存时如实提醒刷新会丢失，绝不整页空白。
+  let storagePersistent = true;
+  const storage = (() => {
+    try {
+      const s = window.localStorage;
+      const probe = "__free-tools-rotation-probe__";
+      s.setItem(probe, "1");
+      try { s.removeItem(probe); } catch { /* 探针残留无害，不因此误判存储不可用 */ }
+      return s;
+    } catch {
+      storagePersistent = false;
+      const mem = new Map();
+      return {
+        getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+        setItem: (k, v) => mem.set(k, String(v)),
+        removeItem: (k) => mem.delete(k),
+      };
+    }
+  })();
   // 恢复上次状态（我的轮换表 / 导入的表 / 示例）；存档缺失或损坏时回退到我的轮换表，
   // 手动修改从 Day 2 的旧存储键读回。
   let state = null;
@@ -983,6 +1008,7 @@ if (typeof document !== "undefined") {
     state = { mode: "default", data: DATA, overrides: loadOverrides(storage) };
   }
   let message = "";
+  let messageIsError = false;
   const appEl = document.getElementById("app");
 
   // Day 4 视图：?view=compact/standard 优先，其次记住的选择；切换后存本机。
@@ -1004,7 +1030,36 @@ if (typeof document !== "undefined") {
       document.body.classList.toggle("view-compact", viewMode === "compact");
     }
     if (appEl.dataset) appEl.dataset.view = viewMode;
-    appEl.innerHTML = renderApp(state.data, state.overrides, message, viewMode);
+    // 键盘操作后重渲染不丢焦点：记住当前按钮（动作+工具），渲染后还回去。
+    const active = document.activeElement;
+    const focusAction =
+      active && appEl.contains && appEl.contains(active) && active.dataset
+        ? active.dataset.action
+        : null;
+    const focusCard =
+      focusAction && active.closest ? active.closest("[data-tool-id]") : null;
+    const focusToolId = focusCard ? focusCard.dataset.toolId : null;
+    appEl.innerHTML = renderApp(
+      state.data, state.overrides, message, viewMode,
+      messageIsError ? "error" : ""
+    );
+    if (focusAction) {
+      // 标记用完/恢复可用是同一位置的配对按钮，动作名变了就找配对的那个。
+      const paired = { "mark-exhausted": "unmark-exhausted", "unmark-exhausted": "mark-exhausted" };
+      const actions = [focusAction, paired[focusAction]].filter(Boolean);
+      let next = null;
+      for (const a of actions) {
+        next = appEl.querySelector(
+          focusToolId
+            ? `[data-tool-id="${focusToolId}"] button[data-action="${a}"]`
+            : `button[data-action="${a}"]`
+        );
+        if (next) break;
+      }
+      if (next && next.focus) {
+        try { next.focus({ preventScroll: true }); } catch { next.focus(); }
+      }
+    }
   };
 
   const persist = () => {
@@ -1020,9 +1075,12 @@ if (typeof document !== "undefined") {
   };
 
   const commit = (okMessage) => {
-    message = persist()
-      ? okMessage
-      : `${okMessage}（注意：本机存储写入失败，刷新后会丢失）`;
+    messageIsError = false;
+    message = !persist()
+      ? `${okMessage}（注意：本机存储写入失败，刷新后会丢失）`
+      : storagePersistent
+        ? okMessage
+        : `${okMessage}（注意：浏览器拦截了本机存储，本次修改刷新后会丢失）`;
     render();
   };
 
@@ -1042,6 +1100,7 @@ if (typeof document !== "undefined") {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    messageIsError = false;
     message =
       state.mode === "sample"
         ? `已导出示例数据文件 ${a.download}（文件内已标注示例，非真实额度）。`
@@ -1061,6 +1120,7 @@ if (typeof document !== "undefined") {
         } catch {
           /* 存不下就只切当前页，不报错打扰 */
         }
+        messageIsError = false;
         message =
           viewMode === "compact"
             ? "已切换到紧凑小组件视图，适合放在桌面一角扫一眼额度。"
@@ -1121,6 +1181,7 @@ if (typeof document !== "undefined") {
         commitOverrides(next, `已恢复 ${tool.name} 为轮换表值。${recAfter(next)}。`);
       }
     } catch (err) {
+      messageIsError = true;
       message = err && err.message ? err.message : "操作失败，请检查输入。";
       render();
     }
@@ -1141,6 +1202,7 @@ if (typeof document !== "undefined") {
           `导入「${file.name}」？将切换显示为导入的轮换表（${summary}）。你的轮换表与手动修改不会被覆盖，随时可恢复。`
         )
       ) {
+        messageIsError = false;
         message = "已取消导入，当前数据不变。";
         render();
         return;
@@ -1158,6 +1220,7 @@ if (typeof document !== "undefined") {
         }`
       );
     } catch (err) {
+      messageIsError = true;
       message = `${err && err.message ? err.message : "导入失败"}。当前数据不变。`;
       render();
     }
