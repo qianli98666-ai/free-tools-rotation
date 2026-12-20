@@ -422,6 +422,11 @@ function unmarkExhausted(data, overrides, toolId, nowIso) {
   const entry = { ...(next[toolId] || {}) };
   delete entry.exhausted;
   delete entry.exhaustedAt;
+  // v2: if exhaustion came from used>=total, clearing only the flag left it
+  // exhausted. Reset used to unknown so Restore takes effect immediately,
+  // without requiring a separate Save.
+  const effQuota={...found.tool.quota,...(Object.prototype.hasOwnProperty.call(entry,"used")?{used:entry.used}:{}),...(Object.prototype.hasOwnProperty.call(entry,"total")?{total:entry.total}:{})};
+  if(isValidQuotaNumber(effQuota.total)&&effQuota.total>0&&isValidQuotaNumber(effQuota.used)&&effQuota.used>=effQuota.total) entry.used=null;
   entry.updatedAt = nowIso || new Date().toISOString();
   next[toolId] = entry;
   return next;
@@ -730,10 +735,21 @@ function resolveViewMode(urlView, storedView) {
   return normalizeViewMode(storedView);
 }
 
+
+/* ---------------- v2 language (zh/en) ---------------- */
+const LANG_STORAGE_KEY="free-tools-rotation-lang-v1";
+function normalizeLang(v){return v==="en"?"en":"zh";}
+function resolveLang(urlLang,stored){return (urlLang==="en"||urlLang==="zh")?urlLang:normalizeLang(stored);}
+const I18N={
+zh:{eyebrow:"Merry Shipmas · 免费额度轮换，额度用完自动推荐下一个",title:"免费工具轮换面板",categories:"个分类",tools:"个工具",local:"个本地免费兜底",exhaustedN:"个已用完",source:"数据来源",updated:"更新于",sourceNote:"未知额度如实标注，不编造；手动修改保存在本机浏览器",standard:"标准视图",compact:"紧凑小组件",export:"导出轮换表（JSON）",import:"导入轮换表",sample:"载入示例数据",restoreTable:"恢复我的轮换表",resetAll:"清除全部手动修改",toolbarNote:"导出包含基础表 + 你的手动修改，导入回来数据一致；导入前会先校验并确认，坏文件不会动当前数据。示例数据全程标注「示例」。",rules:"轮换规则",feedback:"试用反馈 / 提建议：",feedbackNote:"（数据只存你自己的浏览器，不上传）",recommended:"当前推荐",exhausted:"已用完",used:"已用",total:"总额",unknown:"未知",save:"保存额度",mark:"标记用完",restore:"恢复可用",reset:"恢复轮换表值",localNote:"本地免费，无额度，不用标记用完。",manual:"手动更新于",manualNote:"留空 = 未知，不编造。",fillNote:"填实测数字后保存；留空 = 未知。",quota:"额度",remaining:"剩余",needsLogin:"需先登录接入",localFallback:"本地兜底",currentRec:"当前推荐：",allOut:"免费工具全部用完 — 先汇报，不擅自付费",sampleBanner:"${L.sampleBanner}",langBtn:"English"},
+en:{eyebrow:"Merry Shipmas · Rotate free quotas, auto-recommend the next tool",title:"Free Tools Rotation Panel",categories:"categories",tools:"tools",local:"local free fallbacks",exhaustedN:"exhausted",source:"Source",updated:"updated",sourceNote:"Unknown quotas are labelled unknown, never invented; edits stay in your browser",standard:"Standard view",compact:"Compact widget",export:"Export rotation (JSON)",import:"Import rotation",sample:"Load sample data",restoreTable:"Restore my rotation",resetAll:"Clear all manual edits",toolbarNote:"Export includes the base table plus your manual edits; import is validated first and bad files never touch current data. Sample data is labelled throughout.",rules:"Rotation rules",feedback:"Feedback / suggestions: ",feedbackNote:" (data stays in your browser, never uploaded)",recommended:"Recommended",exhausted:"Exhausted",used:"Used",total:"Total",unknown:"unknown",save:"Save quota",mark:"Mark exhausted",restore:"Restore available",reset:"Reset to table value",localNote:"Local and free, no quota to mark exhausted.",manual:"Manually updated",manualNote:"Blank = unknown, never invented.",fillNote:"Enter measured numbers, then save; blank = unknown.",quota:"Quota",remaining:"remaining",needsLogin:"login required first",localFallback:"local fallback",currentRec:"recommended: ",allOut:"all free tools exhausted — report first, never pay silently",sampleBanner:"⚠ This is <strong>sample data</strong>: tool names and quota numbers are fictional demos, not real quotas. Click Restore my rotation to return.",langBtn:"中文"}};
+const EN_NAMES={visual:"Visual",voice:"Voice",lipsync:"Lip sync","motion-subtitle":"Motion & subtitles","sample-visual":"Sample · Visual","sample-voice":"Sample · Voice","muse-video":"Muse Video","muse-image":"Muse Image","muse-tts":"Muse TTS","doubao-tts":"Doubao TTS (Volcano Engine)","kaggle-musetalk":"Kaggle T4 + MuseTalk",hyperframes:"HyperFrames",ffmpeg:"FFmpeg","faster-whisper":"faster-whisper small"};
+function localName(obj,lang){return lang==="en"?(EN_NAMES[obj.id]||obj.name):obj.name;}
+
 /* ---------------- 渲染 ---------------- */
 
 // 额度条模型：只有 total 与 used 都是真实数字时才算百分比，否则显示未知态，绝不编造。
-function quotaBarModel(quota, exhausted) {
+function quotaBarModel(quota, exhausted, lang) { const L=I18N[normalizeLang(lang)];
   if (quota.kind === "local-unlimited") {
     return { percent: 100, kind: "local", label: quota.note };
   }
@@ -743,7 +759,7 @@ function quotaBarModel(quota, exhausted) {
       isValidQuotaNumber(quota.used) && isValidQuotaNumber(quota.total)
         ? `（已用 ${quota.used.toLocaleString()} / ${quota.total.toLocaleString()}${unit}）`
         : "";
-    return { percent: 100, kind: "exhausted", label: `已用完${numbers}` };
+    return { percent: 100, kind: "exhausted", label: `${L.exhausted}${numbers}` };
   }
   if (isValidQuotaNumber(quota.total) && quota.total > 0 && isValidQuotaNumber(quota.used)) {
     const percent = Math.min(100, Math.max(0, (quota.used / quota.total) * 100));
@@ -751,7 +767,7 @@ function quotaBarModel(quota, exhausted) {
     return {
       percent,
       kind: "known",
-      label: `已用 ${quota.used.toLocaleString()} / ${quota.total.toLocaleString()}${unit}，剩余 ${remaining.toLocaleString()}${unit}`,
+      label: `${L.used} ${quota.used.toLocaleString()} / ${quota.total.toLocaleString()}${unit}, ${L.remaining} ${remaining.toLocaleString()}${unit}`,
     };
   }
   if (isValidQuotaNumber(quota.used) && !isValidQuotaNumber(quota.total)) {
@@ -785,8 +801,8 @@ function formatDate(iso) {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("zh-CN", { hour12: false });
 }
 
-function renderToolCard(tool, isRecommended) {
-  const bar = quotaBarModel(tool.quota, tool.exhausted);
+function renderToolCard(tool, isRecommended, lang) { lang=normalizeLang(lang); const L=I18N[lang];
+  const bar = quotaBarModel(tool.quota, tool.exhausted, lang);
   const fill =
     bar.percent === null
       ? `<div class="quota-fill quota-fill--unknown"></div>`
@@ -794,49 +810,49 @@ function renderToolCard(tool, isRecommended) {
   const isLocal = tool.quota.kind === "local-unlimited";
   const badges = [
     isRecommended && !tool.exhausted
-      ? `<span class="badge badge--recommended">当前推荐</span>`
+      ? `<span class="badge badge--recommended">${L.recommended}</span>`
       : "",
     tool.exhausted
-      ? `<span class="badge badge--exhausted">已用完</span>`
+      ? `<span class="badge badge--exhausted">${L.exhausted}</span>`
       : `<span class="badge badge--${escapeHtml(tool.status)}">${escapeHtml(tool.statusLabel)}</span>`,
   ].join("");
   const controls = isLocal
-    ? `<p class="controls-note">本地免费，无额度，不用标记用完。</p>`
+    ? `<p class="controls-note">${L.localNote}</p>`
     : `
       <div class="controls">
-        <label>已用
+        <label>${L.used}
           <input type="number" min="0" step="any" inputmode="decimal"
             data-field="used" value="${tool.quota.used == null ? "" : tool.quota.used}"
-            placeholder="未知">
+            placeholder="${L.unknown}">
         </label>
-        <label>总额
+        <label>${L.total}
           <input type="number" min="0" step="any" inputmode="decimal"
             data-field="total" value="${tool.quota.total == null ? "" : tool.quota.total}"
-            placeholder="未知">
+            placeholder="${L.unknown}">
         </label>
         ${tool.quota.unit ? `<span class="unit">${escapeHtml(tool.quota.unit)}</span>` : ""}
-        <button type="button" data-action="save-quota">保存额度</button>
+        <button type="button" data-action="save-quota">${L.save}</button>
         ${
           tool.exhausted
-            ? `<button type="button" data-action="unmark-exhausted">恢复可用</button>`
-            : `<button type="button" data-action="mark-exhausted">标记用完</button>`
+            ? `<button type="button" data-action="unmark-exhausted">${L.restore}</button>`
+            : `<button type="button" data-action="mark-exhausted">${L.mark}</button>`
         }
-        ${tool.hasOverride ? `<button type="button" class="ghost" data-action="reset-tool">恢复轮换表值</button>` : ""}
+        ${tool.hasOverride ? `<button type="button" class="ghost" data-action="reset-tool">${L.reset}</button>` : ""}
       </div>
       ${
         tool.manuallyUpdatedAt
-          ? `<p class="controls-note">手动更新于 ${escapeHtml(formatDate(tool.manuallyUpdatedAt))}，留空 = 未知，不编造。</p>`
-          : `<p class="controls-note">填实测数字后保存；留空 = 未知。</p>`
+          ? `<p class="controls-note">${L.manual} ${escapeHtml(formatDate(tool.manuallyUpdatedAt))}. ${L.manualNote}</p>`
+          : `<p class="controls-note">${L.fillNote}</p>`
       }`;
   return `
     <article class="card${tool.exhausted ? " card--exhausted" : ""}${isRecommended && !tool.exhausted ? " card--recommended" : ""}" data-tool-id="${escapeHtml(tool.id)}">
       <div class="card-head">
         <span class="priority">#${tool.priority}</span>
-        <h3>${escapeHtml(tool.name)}</h3>
+        <h3>${escapeHtml(localName(tool,lang))}</h3>
         ${badges}
       </div>
       <p class="purpose">${escapeHtml(tool.purpose)}</p>
-      <div class="quota" role="img" aria-label="额度：${escapeHtml(bar.label)}">
+      <div class="quota" role="img" aria-label="${L.quota}: ${escapeHtml(bar.label)}">
         <div class="quota-track">${fill}</div>
         <p class="quota-label">${escapeHtml(bar.label)}</p>
       </div>
@@ -844,27 +860,27 @@ function renderToolCard(tool, isRecommended) {
     </article>`;
 }
 
-function recommendationText(category, overrides) {
+function recommendationText(category, overrides, lang) { lang=normalizeLang(lang); const L=I18N[lang]; const catName=localName(category,lang);
   const rec = recommendNext(category, overrides);
   if (!rec) {
     return {
       rec: null,
-      text: `${category.name}：免费工具全部用完 — 先汇报，不擅自付费`,
+      text: `${catName}: ${L.allOut}`,
       className: "recommend recommend--none",
     };
   }
   const hints = [
-    rec.needsLogin ? "需先登录接入" : "",
-    rec.isLocalFallback ? "本地兜底" : "",
+    rec.needsLogin ? L.needsLogin : "",
+    rec.isLocalFallback ? L.localFallback : "",
   ].filter(Boolean);
   return {
     rec,
-    text: `${category.name}当前推荐：#${rec.tool.priority} ${rec.tool.name}${hints.length ? `（${hints.join(" · ")}）` : ""}`,
+    text: `${catName} ${L.currentRec}#${rec.tool.priority} ${localName(rec.tool,lang)}${hints.length ? ` (${hints.join(" · ")})` : ""}`,
     className: "recommend",
   };
 }
 
-function renderApp(data, overrides, message, viewMode, messageKind) {
+function renderApp(data, overrides, message, viewMode, messageKind, lang) { lang=normalizeLang(lang); const L=I18N[lang];
   overrides = overrides || {};
   viewMode = normalizeViewMode(viewMode);
   const toolCount = data.categories.reduce((n, c) => n + c.tools.length, 0);
@@ -880,17 +896,17 @@ function renderApp(data, overrides, message, viewMode, messageKind) {
 
   const sections = data.categories
     .map((cat) => {
-      const { rec, text, className } = recommendationText(cat, overrides);
+      const { rec, text, className } = recommendationText(cat, overrides, lang);
       const cards = [...cat.tools]
         .sort((a, b) => a.priority - b.priority)
         .map((t) =>
-          renderToolCard(effectiveTool(t, overrides), rec && rec.tool.id === t.id)
+          renderToolCard(effectiveTool(t, overrides), rec && rec.tool.id === t.id, lang)
         )
         .join("");
       return `
       <section class="category" data-category-id="${escapeHtml(cat.id)}">
         <div class="category-head">
-          <h2>${escapeHtml(cat.name)}</h2>
+          <h2>${escapeHtml(localName(cat,lang))}</h2>
           <p>${escapeHtml(cat.description)}</p>
         </div>
         <p class="${className}" data-recommendation>${escapeHtml(text)}</p>
@@ -910,49 +926,50 @@ function renderApp(data, overrides, message, viewMode, messageKind) {
   const isDefaultTable = data === DATA;
   return `
     <header class="hero">
-      <p class="eyebrow">Merry Shipmas · 免费额度轮换，额度用完自动推荐下一个</p>
-      <h1>免费工具轮换面板</h1>
+      <p class="eyebrow">${L.eyebrow}</p>
+      <h1>${L.title}</h1>
       ${
         isSample
-          ? `<p class="sample-banner" role="alert">⚠ 当前是<strong>示例数据</strong>：工具名和额度数字都是虚构演示，不是真实额度。点「恢复我的轮换表」回到真实数据。</p>`
+          ? `<p class="sample-banner" role="alert">${L.sampleBanner}</p>`
           : ""
       }
       <p class="principle">${escapeHtml(data.principle)}</p>
       <div class="stats">
-        <span><strong>${data.categories.length}</strong> 个分类</span>
-        <span><strong>${toolCount}</strong> 个工具</span>
-        <span><strong>${localCount}</strong> 个本地免费兜底</span>
-        <span><strong>${exhaustedCount}</strong> 个已用完</span>
+        <span><strong>${data.categories.length}</strong> ${L.categories}</span>
+        <span><strong>${toolCount}</strong> ${L.tools}</span>
+        <span><strong>${localCount}</strong> ${L.local}</span>
+        <span><strong>${exhaustedCount}</strong> ${L.exhaustedN}</span>
       </div>
-      <p class="source">数据来源：${escapeHtml(data.source)} · 更新于 ${escapeHtml(data.updatedAt)} · 未知额度如实标注，不编造；手动修改保存在本机浏览器</p>
+      <p class="source">${L.source}: ${escapeHtml(data.source)} · ${L.updated} ${escapeHtml(data.updatedAt)} · ${L.sourceNote}</p>
       <div class="toolbar">
-        <span class="view-switch" role="group" aria-label="视图切换">
-          <button type="button" data-action="set-view-standard" aria-pressed="${viewMode === "standard"}">标准视图</button>
-          <button type="button" data-action="set-view-compact" aria-pressed="${viewMode === "compact"}">紧凑小组件</button>
+        <button type="button" data-action="toggle-lang">${L.langBtn}</button>
+        <span class="view-switch" role="group" aria-label="view">
+          <button type="button" data-action="set-view-standard" aria-pressed="${viewMode === "standard"}">${L.standard}</button>
+          <button type="button" data-action="set-view-compact" aria-pressed="${viewMode === "compact"}">${L.compact}</button>
         </span>
-        <button type="button" data-action="export">导出轮换表（JSON）</button>
-        <label class="button-like" for="import-file">导入轮换表</label>
+        <button type="button" data-action="export">${L.export}</button>
+        <label class="button-like" for="import-file">${L.import}</label>
         <input type="file" id="import-file" accept=".json,application/json" hidden>
         ${
           isSample
             ? ""
-            : `<button type="button" data-action="load-sample">载入示例数据</button>`
+            : `<button type="button" data-action="load-sample">${L.sample}</button>`
         }
         ${
           isDefaultTable
             ? ""
-            : `<button type="button" data-action="restore-default">恢复我的轮换表</button>`
+            : `<button type="button" data-action="restore-default">${L.restoreTable}</button>`
         }
-        ${hasOverrides ? `<button type="button" class="ghost" data-action="reset-all">清除全部手动修改</button>` : ""}
+        ${hasOverrides ? `<button type="button" class="ghost" data-action="reset-all">${L.resetAll}</button>` : ""}
       </div>
-      <p class="toolbar-note">导出包含基础表 + 你的手动修改，导入回来数据一致；导入前会先校验并确认，坏文件不会动当前数据。示例数据全程标注「示例」。</p>
+      <p class="toolbar-note">${L.toolbarNote}</p>
       <p class="message${messageKind === "error" ? " message--error" : ""}" role="status" aria-live="polite">${escapeHtml(message || "")}</p>
     </header>
     <main>${sections}</main>
     <footer class="rules">
-      <h2>轮换规则</h2>
+      <h2>${L.rules}</h2>
       <ul>${data.rules.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>
-      <p class="feedback">试用反馈 / 提建议：<a href="https://github.com/qianli98666-ai/free-tools-rotation/issues" target="_blank" rel="noopener">GitHub Issues</a>（数据只存你自己的浏览器，不上传）</p>
+      <p class="feedback">${L.feedback}<a href="https://github.com/qianli98666-ai/free-tools-rotation/issues" target="_blank" rel="noopener">GitHub Issues</a>${L.feedbackNote}</p>
     </footer>`;
 }
 
@@ -1018,6 +1035,7 @@ if (typeof document !== "undefined") {
   } catch {
     storedView = null;
   }
+  let lang = resolveLang(new URLSearchParams((window.location&&window.location.search)||"").get("lang"), (()=>{try{return storage.getItem(LANG_STORAGE_KEY);}catch{return null;}})());
   let viewMode = resolveViewMode(
     new URLSearchParams(
       (window.location && window.location.search) || ""
@@ -1041,8 +1059,8 @@ if (typeof document !== "undefined") {
     const focusToolId = focusCard ? focusCard.dataset.toolId : null;
     appEl.innerHTML = renderApp(
       state.data, state.overrides, message, viewMode,
-      messageIsError ? "error" : ""
-    );
+      messageIsError ? "error" : "", lang
+    ); if(document.documentElement) document.documentElement.lang = lang==="en"?"en":"zh-CN";
     if (focusAction) {
       // 标记用完/恢复可用是同一位置的配对按钮，动作名变了就找配对的那个。
       const paired = { "mark-exhausted": "unmark-exhausted", "unmark-exhausted": "mark-exhausted" };
@@ -1113,6 +1131,7 @@ if (typeof document !== "undefined") {
     if (!button) return;
     const action = button.dataset.action;
     try {
+      if (action === "toggle-lang") { lang = lang==="en"?"zh":"en"; try{storage.setItem(LANG_STORAGE_KEY,lang);}catch{} message=""; render(); return; }
       if (action === "set-view-standard" || action === "set-view-compact") {
         viewMode = action === "set-view-compact" ? "compact" : "standard";
         try {
@@ -1153,7 +1172,7 @@ if (typeof document !== "undefined") {
       const found = toolId && findTool(state.data, toolId);
       if (!found) return;
       const { category, tool } = found;
-      const recAfter = (next) => recommendationText(category, next).text;
+      const recAfter = (next) => recommendationText(category, next, lang).text;
 
       if (action === "save-quota") {
         const used = parseQuotaInput(
@@ -1172,10 +1191,10 @@ if (typeof document !== "undefined") {
         );
       } else if (action === "mark-exhausted") {
         const next = markExhausted(state.data, state.overrides, toolId);
-        commitOverrides(next, `已标记 ${tool.name} 用完。${recAfter(next)}。`);
+        commitOverrides(next, lang==="en"?`Marked ${localName(tool,lang)} exhausted. ${recAfter(next)}.`:`已标记 ${tool.name} 用完。${recAfter(next)}。`);
       } else if (action === "unmark-exhausted") {
         const next = unmarkExhausted(state.data, state.overrides, toolId);
-        commitOverrides(next, `已恢复 ${tool.name} 可用。${recAfter(next)}。`);
+        commitOverrides(next, lang==="en"?`Restored ${localName(tool,lang)} as available. ${recAfter(next)}.`:`已恢复 ${tool.name} 可用。${recAfter(next)}。`);
       } else if (action === "reset-tool") {
         const next = resetTool(state.overrides, toolId);
         commitOverrides(next, `已恢复 ${tool.name} 为轮换表值。${recAfter(next)}。`);
@@ -1245,6 +1264,7 @@ if (typeof module !== "undefined" && module.exports) {
     deserializeState,
     countTools,
     VIEW_STORAGE_KEY,
+    LANG_STORAGE_KEY, normalizeLang, resolveLang, I18N,
     normalizeViewMode,
     resolveViewMode,
     quotaBarModel,
